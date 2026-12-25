@@ -342,13 +342,25 @@
 
   <script>
     const API_URL = "https://script.google.com/macros/s/AKfycbwcIDoHDOHflcS6ixUNwaVwV8c1dTbkyGpLp74zMWIJs299y4mF2DEhvHnnli3DsyqQcw/exec";
-    let currentDeviceId = localStorage.getItem("sapa_device_id") || "SAPA-001";
+    const urlParams = new URLSearchParams(window.location.search);
+    const urlDeviceId = urlParams.get("id");
+    let currentDeviceId = (urlDeviceId || localStorage.getItem("sapa_device_id") || "SAPA-001").trim().toUpperCase();
+    if (urlDeviceId) {
+      localStorage.setItem("sapa_device_id", currentDeviceId);
+    }
+
     let selectedAnim = "HEART";
     let selectedEmoji = "❤️";
     let base64Foto = "";
 
-    document.getElementById("deviceIdInput").value = currentDeviceId;
-    document.getElementById("deviceSub").textContent = "ID: " + currentDeviceId + " • DND.Lab Hub";
+    const deviceInput = document.getElementById("deviceIdInput");
+    deviceInput.value = currentDeviceId;
+    if (urlDeviceId) {
+      deviceInput.readOnly = true;
+      deviceInput.style.opacity = "0.7";
+      deviceInput.style.cursor = "not-allowed";
+    }
+    document.getElementById("deviceSub").textContent = "ID: " + currentDeviceId + " • Siap Kirim";
 
     function showToast(msg) {
       const t = document.getElementById("toast");
