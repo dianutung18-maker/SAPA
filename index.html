@@ -3,17 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="SAPA" />
   <title>SAPA — DND.Lab Hub</title>
   <meta name="theme-color" content="#0f172a">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="SAPA">
-<meta name="mobile-web-app-capable" content="yes">
-<link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="SAPA">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icon.png">
   <style>
     :root {
       --bg: #f4f5f7;
@@ -129,6 +126,40 @@
     }
     .screen-preview .emoji { font-size: 30px; margin-bottom: 6px; }
     .screen-preview .msg { font-size: 15px; font-weight: 500; word-break: break-word; }
+    .photo-box {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .file-label {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px;
+      border: 1.5px dashed var(--accent);
+      border-radius: 14px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    #fotoInput { display: none; }
+    #canvasPreview {
+      width: 100%;
+      max-width: 320px;
+      border-radius: 14px;
+      border: 2px solid #2b2b33;
+      margin: 0 auto;
+      display: none;
+    }
+    .photo-meta {
+      font-size: 12px;
+      color: var(--muted);
+      text-align: center;
+      display: none;
+    }
     .row {
       display: flex;
       align-items: center;
@@ -216,7 +247,7 @@
       </div>
     </div>
 
-    <!-- TAB 1: KIRIM PESAN -->
+    <!-- TAB 1: KIRIM PESAN & FOTO -->
     <div id="tab-send" class="tab active">
       <div class="screen-preview">
         <div id="previewEmoji" class="emoji">❤️</div>
@@ -238,6 +269,18 @@
 
         <button id="btnSend" class="btn btn-primary" onclick="sendMessage()">Kirim Pesan</button>
         <button id="btnServo" class="btn btn-soft" onclick="triggerServo()">💖 Goyang Hati (Servo SG90)</button>
+      </div>
+
+      <!-- KARTU BARU: KIRIM FOTO 320x240 -->
+      <div class="card">
+        <h2>Kirim Foto ke Layar (320×240)</h2>
+        <div class="photo-box">
+          <label for="fotoInput" class="file-label">📷 Pilih Foto dari Galeri</label>
+          <input type="file" id="fotoInput" accept="image/*" />
+          <canvas id="canvasPreview" width="320" height="240"></canvas>
+          <div id="photoMeta" class="photo-meta"></div>
+          <button id="btnSendPhoto" class="btn btn-primary" onclick="sendPhoto()" disabled>Kirim Foto ke SAPA</button>
+        </div>
       </div>
     </div>
 
@@ -302,6 +345,7 @@
     let currentDeviceId = localStorage.getItem("sapa_device_id") || "SAPA-001";
     let selectedAnim = "HEART";
     let selectedEmoji = "❤️";
+    let base64Foto = "";
 
     document.getElementById("deviceIdInput").value = currentDeviceId;
     document.getElementById("deviceSub").textContent = "ID: " + currentDeviceId + " • DND.Lab Hub";
@@ -334,6 +378,51 @@
         selectedEmoji = chip.dataset.emoji;
         document.getElementById("previewEmoji").textContent = selectedEmoji;
       });
+    });
+
+    // Resize & Crop otomatis foto ke 320x240 JPEG Base64 (< 42.000 karakter)
+    document.getElementById("fotoInput").addEventListener("change", function(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(event) {
+        const img = new Image();
+        img.onload = function() {
+          const canvas = document.getElementById("canvasPreview");
+          const ctx = canvas.getContext("2d");
+
+          const targetW = 320, targetH = 240;
+          const scale = Math.max(targetW / img.width, targetH / img.height);
+          const sw = targetW / scale;
+          const sh = targetH / scale;
+          const sx = (img.width - sw) / 2;
+          const sy = (img.height - sh) / 2;
+
+          ctx.fillStyle = "#000";
+          ctx.fillRect(0, 0, targetW, targetH);
+          ctx.drawImage(img, sx, sy, sw, sh, 0, 0, targetW, targetH);
+          canvas.style.display = "block";
+
+          let kualitas = 0.55;
+          let dataUrl = canvas.toDataURL("image/jpeg", kualitas);
+          base64Foto = dataUrl.split(",")[1];
+
+          while (base64Foto.length > 42000 && kualitas > 0.2) {
+            kualitas -= 0.1;
+            dataUrl = canvas.toDataURL("image/jpeg", kualitas);
+            base64Foto = dataUrl.split(",")[1];
+          }
+
+          const kb = Math.round((base64Foto.length * 0.75) / 1024);
+          const meta = document.getElementById("photoMeta");
+          meta.style.display = "block";
+          meta.textContent = `Siap dikirim • 320×240 px (~${kb} KB)`;
+          document.getElementById("btnSendPhoto").disabled = false;
+        };
+        img.src = event.target.result;
+      };
+      reader.readAsDataURL(file);
     });
 
     // Helper POST ke Google Apps Script (hindari preflight CORS dengan text/plain)
@@ -373,6 +462,35 @@
       } finally {
         btn.disabled = false;
         btn.textContent = "Kirim Pesan";
+      }
+    }
+
+    async function sendPhoto() {
+      if (!base64Foto) return showToast("Pilih foto dulu ya!");
+      const btn = document.getElementById("btnSendPhoto");
+      btn.disabled = true;
+      btn.textContent = "Mengirim foto...";
+
+      try {
+        const data = await postAPI({
+          action: "sendCommand",
+          deviceId: currentDeviceId,
+          tipe: "SAPA",
+          aksi: "PHOTO",
+          pesan: base64Foto,
+          animasi: selectedAnim
+        });
+        if (data.ok) {
+          showToast("Foto terkirim ke SAPA!");
+          loadStatus(false);
+        } else {
+          showToast("Gagal: " + (data.error || "Unknown"));
+        }
+      } catch (e) {
+        showToast("Koneksi gagal, cek jaringan");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Kirim Foto ke SAPA";
       }
     }
 
@@ -421,73 +539,4 @@
           showToast(data.error || "Device ID belum terdaftar");
         }
       } catch (e) {
-        showToast("Gagal menyimpan ke server");
-      }
-    }
-
-    async function loadStatus(notify) {
-      try {
-        const res = await fetch(`${API_URL}?action=getStatus&deviceId=${encodeURIComponent(currentDeviceId)}`);
-        const data = await res.json();
-        if (!data.ok) return;
-
-        const dev = data.device;
-        const dot = document.getElementById("onlineDot");
-        const onlineText = document.getElementById("onlineText");
-        const statusWifi = document.getElementById("statusWifi");
-        const statusLid = document.getElementById("statusLid");
-
-        if (dev) {
-          document.getElementById("deviceTitle").textContent = dev.nama || "SAPA";
-          document.getElementById("deviceNameInput").value = dev.nama || "SAPA";
-          document.getElementById("brightRange").value = dev.kecerahan ?? 80;
-          document.getElementById("brightVal").textContent = (dev.kecerahan ?? 80) + "%";
-          document.getElementById("statusBright").textContent = (dev.kecerahan ?? 80) + "%";
-          document.getElementById("nightMode").value = dev.modeMalam || "OFF";
-
-          if (dev.online) {
-            dot.classList.add("online");
-            onlineText.textContent = "Online";
-            statusWifi.textContent = "ONLINE";
-            statusWifi.className = "badge open";
-          } else {
-            dot.classList.remove("online");
-            onlineText.textContent = "Offline";
-            statusWifi.textContent = "OFFLINE";
-            statusWifi.className = "badge";
-          }
-
-          if (dev.tutupStatus === "OPEN") {
-            statusLid.textContent = "TERBUKA";
-            statusLid.className = "badge open";
-          } else {
-            statusLid.textContent = "TERTUTUP";
-            statusLid.className = "badge closed";
-          }
-        }
-
-        const logList = document.getElementById("logList");
-        if (data.logs && data.logs.length > 0) {
-          logList.innerHTML = data.logs.map(item => `
-            <div class="log-item">
-              <div class="log-top">
-                <span>${item.aksi} • ${item.animasi}</span>
-                <span>${item.status}</span>
-              </div>
-              <div class="log-msg">${item.pesan || "-"}</div>
-            </div>
-          `).join("");
-        } else {
-          logList.innerHTML = '<p style="font-size:13px;color:var(--muted);margin:0;">Belum ada riwayat.</p>';
-        }
-
-        if (notify) showToast("Status diperbarui");
-      } catch (e) {
-        if (notify) showToast("Gagal memuat status");
-      }
-    }
-
-    loadStatus(false);
-  </script>
-</body>
-</html>
+        showToast("Gagal menyimpan ke server
