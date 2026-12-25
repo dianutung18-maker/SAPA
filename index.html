@@ -539,4 +539,73 @@
           showToast(data.error || "Device ID belum terdaftar");
         }
       } catch (e) {
-        showToast("Gagal menyimpan ke server
+        showToast("Gagal menyimpan ke server");
+      }
+    }
+
+    async function loadStatus(notify) {
+      try {
+        const res = await fetch(`${API_URL}?action=getStatus&deviceId=${encodeURIComponent(currentDeviceId)}`);
+        const data = await res.json();
+        if (!data.ok) return;
+
+        const dev = data.device;
+        const dot = document.getElementById("onlineDot");
+        const onlineText = document.getElementById("onlineText");
+        const statusWifi = document.getElementById("statusWifi");
+        const statusLid = document.getElementById("statusLid");
+
+        if (dev) {
+          document.getElementById("deviceTitle").textContent = dev.nama || "SAPA";
+          document.getElementById("deviceNameInput").value = dev.nama || "SAPA";
+          document.getElementById("brightRange").value = dev.kecerahan ?? 80;
+          document.getElementById("brightVal").textContent = (dev.kecerahan ?? 80) + "%";
+          document.getElementById("statusBright").textContent = (dev.kecerahan ?? 80) + "%";
+          document.getElementById("nightMode").value = dev.modeMalam || "OFF";
+
+          if (dev.online) {
+            dot.classList.add("online");
+            onlineText.textContent = "Online";
+            statusWifi.textContent = "ONLINE";
+            statusWifi.className = "badge open";
+          } else {
+            dot.classList.remove("online");
+            onlineText.textContent = "Offline";
+            statusWifi.textContent = "OFFLINE";
+            statusWifi.className = "badge";
+          }
+
+          if (dev.tutupStatus === "OPEN") {
+            statusLid.textContent = "TERBUKA";
+            statusLid.className = "badge open";
+          } else {
+            statusLid.textContent = "TERTUTUP";
+            statusLid.className = "badge closed";
+          }
+        }
+
+        const logList = document.getElementById("logList");
+        if (data.logs && data.logs.length > 0) {
+          logList.innerHTML = data.logs.map(item => `
+            <div class="log-item">
+              <div class="log-top">
+                <span>${item.aksi} • ${item.animasi}</span>
+                <span>${item.status}</span>
+              </div>
+              <div class="log-msg">${item.aksi === "PHOTO" ? "📷 Foto dikirim ke layar" : (item.pesan || "-")}</div>
+            </div>
+          `).join("");
+        } else {
+          logList.innerHTML = '<p style="font-size:13px;color:var(--muted);margin:0;">Belum ada riwayat.</p>';
+        }
+
+        if (notify) showToast("Status diperbarui");
+      } catch (e) {
+        if (notify) showToast("Gagal memuat status");
+      }
+    }
+
+    loadStatus(false);
+  </script>
+</body>
+</html>
